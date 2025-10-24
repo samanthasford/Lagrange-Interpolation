@@ -1,0 +1,118 @@
+---
+title: "Lagrange Interpolation Calculator"
+format: pdf
+editor: visual
+---
+
+
+
+```{r}
+#Polynomial Functions
+
+#function to multiply 2 polynomials
+#p and q are numeric vectors representing coefficients of a polynomial in increasing degree
+poly_mul <- function(p, q) {
+  #np and nq are degree of p+1 and q +1
+  np <- length(p); nq <- length(q)
+  r <- numeric(np + nq - 1) #creating empty vector of length deg(p) + deg(q) + 1, deg(pq) = deg(p) + deg(q) since we are in a field
+  for (i in seq_len(np)) { #using seq_len instead of 1:np incase np = 0
+    for (j in seq_len(nq)) { #each pair of coefficients from p and q contribute 1 term
+      r[i + j - 1] <- r[i + j - 1] + p[i] * q[j] #p[i]*q[j] is added to the coefficient of corresponding degree
+    }
+  }
+  r #returning r
+}
+
+# function to add 2 polynomials, again p,q are vectors of polynomial coefficients
+poly_add <- function(p, q) {
+  #degree of p+q = max{deg(p),deg(q)} since we are in a field
+  n <- max(length(p), length(q))
+  #convert to lists of same length
+  p <- c(p, rep(0, n - length(p)))
+  q <- c(q, rep(0, n - length(q)))
+  p + q #easy peasy
+}
+
+# Build polynomial with given roots r: (x-r1)(x-r2)...
+#pretty much just multiply (x-r1)(x-r2)... to find coefficients
+#roots are a numeric vector
+poly_from_roots <- function(roots) {
+  # start with polynomial "1"
+  poly <- 1
+  for (r in roots) {
+    # multiply by (x - r) = c(-r, 1)
+    poly <- poly_mul(poly, c(-r, 1)) #for each root r, multiply current polynomial by (x-r)
+  }
+  as.numeric(poly) #returns numeric vector
+}
+```
+
+
+```{r}
+# Main: compute Lagrange polynomial coefficients
+# x: vector of distinct nodes (length n)
+# y: vector of values (length n)
+# returns coefficients c0, c1, ..., c_{n-1}
+lagrange_coeffs <- function(x, y) {
+  if (length(x) != length(y)) stop("x and y must have same length")
+  n <- length(x)
+  if (any(duplicated(x))) stop("nodes x must be distinct")
+  # accumulator for coefficients
+  C <- numeric(n)
+  for (i in seq_len(n)) {
+    # numerator polynomial = prod_{j != i} (x - x_j)
+    roots <- x[-i]
+    numerator_poly <- poly_from_roots(roots)     # degree n-1
+    denom <- prod(x[i] - roots)                  # scalar
+    Li_poly <- numerator_poly / denom           # basis polynomial coefficients
+    C <- poly_add(C, Li_poly * y[i])            # accumulate y_i * L_i(x)
+  }
+  # ensure numeric vector length n
+  C
+}
+
+# Evaluate polynomial given coefficients (in increasing-power order)
+lagrange_eval <- function(coeffs, x_new) {
+  # Horner-like evaluation across vector x_new
+  sapply(x_new, function(xx) {
+    # evaluate coeffs[1] + coeffs[2]*xx + ...
+    res <- 0
+    # Horner from highest degree down
+    for (k in seq(length(coeffs), 1)) {
+      res <- res * xx + coeffs[k]
+    }
+    res
+  })
+}
+
+# Plot function: points and interpolating polynomial curve
+plot_lagrange <- function(x, y, nplot = 300, xpad = 0.05, main = "Lagrange interpolation") {
+  if (length(x) != length(y)) stop("x and y must have same length")
+  coeffs <- lagrange_coeffs(x, y)
+  xrng <- range(x)
+  width <- diff(xrng)
+  xrng_plot <- c(xrng[1] - xpad * max(1, width), xrng[2] + xpad * max(1, width))
+  xx <- seq(xrng_plot[1], xrng_plot[2], length.out = nplot)
+  yy <- lagrange_eval(coeffs, xx)
+  plot(xx, yy, type = "l", lwd = 2, main = main, xlab = "x", ylab = "y")
+  points(x, y, pch = 19, col = "red")
+  invisible(list(coeffs = coeffs, x = xx, y = yy))
+}
+
+```
+
+```{r}
+
+x <- c(0,1,2,3,4,5,6,7)
+y <- c(1,2,3,4,5,6,7,8)
+coeffs <- lagrange_coeffs(x, y)   
+print(coeffs)                     # see polynomial
+# Evaluate
+x_new <- seq(-1,3, length.out = 9)
+y_new <- lagrange_eval(coeffs, x_new)
+plot_lagrange(x, y)               # graph
+
+```
+
+
+
